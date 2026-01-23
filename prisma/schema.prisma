@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String?  @unique
+  name      String?
+  image     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  googleId           String? @unique
+  redditId           String? @unique
+  redditAccessToken  String?
+  redditRefreshToken String?
+
+  plannedComments PlannedComment[]
+  redditComments  RedditComment[]
+  replies         Reply[]
+
+  @@map("user") // Optional: map to lowercase table name
+}
+
+model PlannedComment {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  subreddit    String
+  content      String
+  status       String    @default("draft") // draft | posted
+  scheduledFor DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model RedditComment {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  redditCommentId String   @unique // The actual Reddit ID (e.g. t1_xyz)
+  subreddit       String
+  content         String
+  postedAt        DateTime
+  permalink       String?
+
+  replies Reply[]
+
+  @@index([userId])
+}
+
+model Reply {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  redditCommentId String // The ID of the comment this replies to (our RedditComment)
+  redditComment   RedditComment @relation(fields: [redditCommentId], references: [id], onDelete: Cascade)
+
+  author  String // Reddit username of replier
+  content String
+  score   Int    @default(0)
+
+  emotionTag EmotionTag?
+  themeTag   ThemeTag?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([redditCommentId])
+}
+
+enum EmotionTag {
+  resistance
+  guilt
+  overwhelm
+  clarity
+  motivation
+  neutrality
+}
+
+enum ThemeTag {
+  starting
+  focus
+  discipline
+  distraction
+  planning
+  burnout
+}
